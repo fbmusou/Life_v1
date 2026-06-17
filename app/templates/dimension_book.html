@@ -1,65 +1,96 @@
-
 {% extends "base.html" %}
-{% block title %}读书笔记 · 人生档案馆{% endblock %}
+{% block title %}Life OS · 精神食粮库{% endblock %}
+
 {% block content %}
-<div class="max-w-4xl mx-auto px-4 py-8">
-    <div class="flex items-center justify-between mb-6 flex-wrap gap-2">
-        <h1 class="text-2xl font-bold text-slate-800">📚 读书笔记</h1>
-        <div class="flex items-center gap-2">
-            <select id="book-status-filter" onchange="filterBooks()"
-                    class="text-xs px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-600
-                           focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 outline-none transition-all">
-                <option value="all">全部状态</option>
-                <option value="finished">读完</option>
-                <option value="reading">在读</option>
-                <option value="want">想读</option>
-                <option value="abandoned">放弃</option>
-            </select>
-            <span class="text-sm text-slate-500" id="book-count">{{ books|length }} 本书</span>
+<div class="max-w-6xl mx-auto pb-16 pt-8 px-4 sm:px-8">
+    <div class="flex items-end justify-between mb-10">
+        <div>
+            <h1 class="text-3xl font-extrabold text-slate-800 tracking-tight">精神食粮库</h1>
+            <p class="text-sm text-slate-500 mt-2 font-medium">书籍是人类对抗虚无的最佳武器 📚</p>
         </div>
+        <button onclick="document.getElementById('new-book-modal').classList.remove('hidden')" class="bg-[#0f172a] hover:bg-indigo-600 text-white px-5 py-2.5 rounded-xl font-bold transition-all shadow-lg hover:shadow-xl hover:-translate-y-0.5 flex items-center gap-2">
+            <span>+</span> 录入新书
+        </button>
     </div>
-    {% if books %}
-    <div class="space-y-4" id="books-container">
+
+    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
         {% for book in books %}
-        <div class="book-card bg-white rounded-xl p-5 shadow-sm border border-slate-100"
-             data-status="{{ book.status }}">
-            <div class="flex items-start justify-between">
-                <div>
-                    <h3 class="font-semibold text-slate-800">{{ book.title or '未命名' }}</h3>
-                    <p class="text-sm text-slate-500">{{ book.author or '未知作者' }}</p>
-                    {% if book.translator %}<p class="text-xs text-slate-400">译者: {{ book.translator }}</p>{% endif %}
+        <div class="group cursor-pointer">
+            <div class="aspect-[2/3] rounded-r-xl rounded-l-sm shadow-[inset_4px_0_10px_rgba(0,0,0,0.1),_5px_5px_15px_rgba(0,0,0,0.15)] group-hover:-translate-y-2 group-hover:shadow-[inset_4px_0_10px_rgba(0,0,0,0.1),_10px_10px_25px_rgba(0,0,0,0.2)] transition-all duration-300 relative overflow-hidden flex flex-col p-4 text-white
+            {% if book.status == 'read' %} bg-gradient-to-br from-emerald-600 to-teal-800
+            {% elif book.status == 'reading' %} bg-gradient-to-br from-indigo-500 to-purple-700
+            {% else %} bg-gradient-to-br from-slate-600 to-slate-800 {% endif %}">
+                <div class="absolute left-0 top-0 bottom-0 w-3.5 bg-black/20 shadow-[1px_0_2px_rgba(255,255,255,0.2)] border-r border-black/10"></div>
+                <div class="absolute right-0 top-0 bottom-0 w-[2px] bg-white/40"></div>
+                <div class="absolute left-0 right-0 bottom-0 h-[2px] bg-white/40"></div>
+                <div class="pl-3 mt-4 flex-1">
+                    <h4 class="font-serif font-bold text-lg leading-snug line-clamp-4">{{ book.title }}</h4>
+                    <p class="text-[10px] opacity-80 mt-3 font-medium line-clamp-2 tracking-wider">{{ book.author or '佚名' }}</p>
                 </div>
-                <span class="text-xs px-2 py-1 rounded-full {% if book.status == 'finished' %}bg-green-100 text-green-700{% elif book.status == 'reading' %}bg-blue-100 text-blue-700{% else %}bg-gray-100 text-gray-700{% endif %}">{{ {'want':'想读','reading':'在读','finished':'读完','abandoned':'放弃'}.get(book.status, book.status) }}</span>
+                {% if book.rating %}
+                <div class="pl-3 absolute bottom-4 text-xs tracking-widest text-yellow-300 drop-shadow-md">
+                    {% for i in range(book.rating) %}★{% endfor %}
+                </div>
+                {% endif %}
             </div>
-            {% if book.rating %}<div class="mt-2 text-yellow-500">{{ '⭐' * book.rating }}</div>{% endif %}
-            {% if book.quote %}<p class="mt-2 text-sm text-slate-600 italic">"{{ book.quote[:200] }}"</p>{% endif %}
-            {% if book.pages_total %}<p class="text-xs text-slate-400 mt-1">共 {{ book.pages_total }} 页{% if book.pages_read %}，已读 {{ book.pages_read }} 页{% endif %}</p>{% endif %}
+            <div class="mt-3 px-1">
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold uppercase tracking-wider {% if book.status == 'read' %} text-emerald-600 {% elif book.status == 'reading' %} text-indigo-600 {% else %} text-slate-400 {% endif %}">
+                        {% if book.status == 'read' %}已读{% elif book.status == 'reading' %}在读{% else %}想读{% endif %}
+                    </span>
+                    <span class="text-[10px] text-slate-400 font-mono">{{ book.entry.local_timestamp.strftime('%Y-%m') if book.entry.local_timestamp else '' }}</span>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="col-span-full py-20 text-center text-slate-400 bg-white rounded-[2rem] border border-slate-100 border-dashed">
+            <span class="text-4xl">📚</span><p class="mt-4 font-medium">书架空空如也，去录入你的第一本书吧</p>
         </div>
         {% endfor %}
     </div>
-    {% else %}
-    <div class="text-center py-16 text-slate-400">
-        <p class="text-4xl mb-4">📚</p>
-        <p>还没有读书笔记，开始记录吧！</p>
-    </div>
-    {% endif %}
 </div>
 
-<script>
-function filterBooks() {
-    const status = document.getElementById('book-status-filter').value;
-    const cards = document.querySelectorAll('.book-card');
-    let visible = 0;
-    cards.forEach(card => {
-        const cardStatus = card.dataset.status;
-        if (status === 'all' || cardStatus === status) {
-            card.style.display = '';
-            visible++;
-        } else {
-            card.style.display = 'none';
-        }
-    });
-    document.getElementById('book-count').textContent = visible + ' 本书';
-}
-</script>
+<div id="new-book-modal" class="fixed inset-0 z-[300] bg-slate-900/50 backdrop-blur-md hidden flex justify-center items-center transition-opacity">
+    <div class="bg-white rounded-[2rem] shadow-2xl w-full max-w-lg mx-4 overflow-hidden flex flex-col">
+        <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
+            <h2 class="text-lg font-bold text-slate-800 tracking-tight flex items-center gap-2"><span class="bg-indigo-100 text-indigo-600 w-8 h-8 rounded-lg flex items-center justify-center text-base">📚</span>录入新书</h2>
+            <button onclick="document.getElementById('new-book-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 bg-white border border-slate-200 w-8 h-8 rounded-full flex items-center justify-center">✕</button>
+        </div>
+        <div class="p-6 overflow-y-auto">
+            <form hx-post="/book" hx-swap="none" onsubmit="this.querySelector('button[type=submit]').innerHTML='正在上架...'; this.querySelector('button[type=submit]').classList.add('opacity-50')">
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">书名 *</label>
+                        <input type="text" name="title" required class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 outline-none transition font-bold text-slate-800" placeholder="例如: 百年孤独">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">作者</label>
+                        <input type="text" name="author" class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-100 outline-none transition text-slate-700">
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">状态</label>
+                            <select name="status" class="w-full px-3 py-3 border border-slate-200 rounded-xl outline-none bg-white text-slate-700 focus:border-indigo-400">
+                                <option value="want">想读 (灰色封面)</option><option value="reading">在读 (紫色封面)</option><option value="read">已读 (绿色封面)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">评分</label>
+                            <select name="rating" class="w-full px-3 py-3 border border-slate-200 rounded-xl outline-none bg-white text-slate-700 focus:border-indigo-400">
+                                <option value="">未评分</option><option value="5">★★★★★ 神作</option><option value="4">★★★★☆ 极佳</option><option value="3">★★★☆☆ 不错</option><option value="2">★★☆☆☆ 一般</option><option value="1">★☆☆☆☆ 避雷</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">读书笔记 / 摘抄</label>
+                        <textarea name="content" rows="3" class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-100 outline-none transition resize-none text-slate-700"></textarea>
+                    </div>
+                </div>
+                <div class="mt-8">
+                    <button type="submit" class="w-full py-4 bg-slate-900 hover:bg-indigo-600 text-white rounded-2xl font-bold tracking-wide transition-all shadow-lg">保存到我的书架</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 {% endblock %}

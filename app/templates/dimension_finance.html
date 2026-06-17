@@ -1,39 +1,119 @@
 {% extends "base.html" %}
-{% block title %}财务年鉴 · 人生档案馆{% endblock %}
+{% block title %}Life OS · 财富控制台{% endblock %}
+
 {% block content %}
-<div class="max-w-4xl mx-auto px-4 py-8">
-    <h1 class="text-2xl font-bold text-slate-800 mb-6">💰 财务年鉴</h1>
-    {% if summary %}
-    <div class="grid grid-cols-3 gap-4 mb-6">
-        <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-100 text-center">
-            <p class="text-2xl font-bold text-red-600">¥{{ "%.2f"|format(summary.total_expense) }}</p>
-            <p class="text-xs text-slate-500 mt-1">总支出</p>
+<div class="max-w-6xl mx-auto pb-16 pt-8 px-4 sm:px-8">
+    
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4">
+        <div>
+            <h1 class="text-3xl font-extrabold text-slate-800 tracking-tight">财富控制台</h1>
+            <p class="text-sm text-slate-500 mt-2 font-medium">量化每一笔能量的流动轨迹 💸</p>
         </div>
-        <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-100 text-center">
-            <p class="text-2xl font-bold text-green-600">¥{{ "%.2f"|format(summary.total_income) }}</p>
-            <p class="text-xs text-slate-500 mt-1">总收入</p>
-        </div>
-        <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-100 text-center">
-            <p class="text-2xl font-bold {% if summary.balance >= 0 %}text-blue-600{% else %}text-red-500{% endif %}">¥{{ "%.2f"|format(summary.balance) }}</p>
-            <p class="text-xs text-slate-500 mt-1">结余</p>
-        </div>
+        <button onclick="document.getElementById('new-expense-modal').classList.remove('hidden')" class="bg-orange-500 hover:bg-orange-600 text-white px-6 py-3 rounded-2xl font-bold transition-all shadow-lg hover:shadow-xl hover:-translate-y-0.5 flex items-center justify-center gap-2">
+            <span>+</span> 记一笔账
+        </button>
     </div>
-    {% endif %}
-    {% if expenses %}
-    <div class="space-y-2">
-        {% for e in expenses %}
-        <div class="bg-white rounded-lg p-3 shadow-sm border border-slate-100 flex justify-between items-center">
-            <div>
-                <span class="text-sm font-medium">{{ e.description or e.category }}</span>
-                <span class="text-xs text-slate-400 ml-2">{{ e.date.strftime('%Y-%m-%d') if e.date else '' }}</span>
-                <span class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 ml-2">{{ e.type }}</span>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+        <div class="bg-slate-900 rounded-[2rem] p-6 shadow-xl relative overflow-hidden group">
+            <div class="absolute top-0 right-0 w-32 h-32 bg-orange-500/20 rounded-full blur-3xl"></div>
+            <div class="text-orange-400 mb-2 text-xl">💰</div>
+            <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">当月总支出</h3>
+            <p class="text-4xl font-black text-white tracking-tight font-mono">
+                {% if summary %} ¥{{ "%.2f"|format(summary.total) }} {% else %} ¥0.00 {% endif %}
+            </p>
+        </div>
+        
+        <div class="bg-white rounded-[2rem] p-6 border border-slate-100 shadow-sm col-span-1 md:col-span-2">
+            <h3 class="text-sm font-bold text-slate-700 mb-4">核心支出类型占比 (模拟)</h3>
+            <div class="flex gap-4 items-end h-20">
+                <div class="flex-1 bg-orange-50 rounded-xl h-[80%] flex items-center justify-center border border-orange-100 text-orange-400 font-bold text-xs sm:text-sm">餐饮美食</div>
+                <div class="flex-1 bg-blue-50 rounded-xl h-[50%] flex items-center justify-center border border-blue-100 text-blue-400 font-bold text-xs sm:text-sm">服饰购物</div>
+                <div class="flex-1 bg-emerald-50 rounded-xl h-[30%] flex items-center justify-center border border-emerald-100 text-emerald-500 font-bold text-xs sm:text-sm">交通出行</div>
             </div>
-            <span class="text-sm font-bold {% if e.type == 'income' %}text-green-600{% else %}text-red-600{% endif %}">{{ '¥' + "%.2f"|format(e.amount) }}</span>
         </div>
-        {% endfor %}
     </div>
-    {% else %}
-    <div class="text-center py-16 text-slate-400"><p class="text-4xl mb-4">💰</p><p>还没有财务记录</p></div>
-    {% endif %}
+
+    <div class="bg-white rounded-[2rem] border border-slate-100 shadow-sm overflow-hidden">
+        <div class="px-6 py-5 border-b border-slate-50 bg-slate-50/50">
+            <h3 class="font-bold text-slate-700">最新账单流水</h3>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                        <th class="p-4 font-bold whitespace-nowrap">时间</th>
+                        <th class="p-4 font-bold">分类</th>
+                        <th class="p-4 font-bold">金额</th>
+                        <th class="p-4 font-bold w-full">备注明细</th>
+                    </tr>
+                </thead>
+                <tbody class="text-sm">
+                    {% for expense in expenses %}
+                    <tr class="border-b border-slate-50 hover:bg-slate-50/50 transition-colors">
+                        <td class="p-4 text-slate-500 font-mono text-xs">{{ expense.entry.local_timestamp.strftime('%Y-%m-%d') if expense.entry.local_timestamp else '' }}</td>
+                        <td class="p-4">
+                            <span class="px-2.5 py-1 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold">{{ expense.category }}</span>
+                        </td>
+                        <td class="p-4 font-bold {% if expense.type == 'income' %}text-emerald-500{% else %}text-slate-800{% endif %}">
+                            {% if expense.type == 'income' %}+{% else %}-{% endif %}¥ {{ "%.2f"|format(expense.amount) }}
+                        </td>
+                        <td class="p-4 text-slate-500 truncate max-w-[200px] sm:max-w-md">{{ expense.description or expense.entry.content }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4" class="p-10 text-center text-slate-400">系统里还没有账单记录哦，试着记一笔吧</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div id="new-expense-modal" class="fixed inset-0 z-[300] bg-slate-900/50 backdrop-blur-md hidden flex justify-center items-center transition-opacity">
+    <div class="bg-white rounded-[2rem] shadow-2xl w-full max-w-md mx-4 overflow-hidden flex flex-col">
+        <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
+            <h2 class="text-lg font-bold text-slate-800 tracking-tight flex items-center gap-2"><span class="bg-orange-100 text-orange-600 w-8 h-8 rounded-lg flex items-center justify-center text-base">💰</span>记一笔账</h2>
+            <button onclick="document.getElementById('new-expense-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 bg-white border border-slate-200 w-8 h-8 rounded-full flex items-center justify-center">✕</button>
+        </div>
+        
+        <div class="p-6 overflow-y-auto">
+            <form hx-post="/expense" hx-swap="none" onsubmit="this.querySelector('button[type=submit]').innerHTML='正在入账...'; this.querySelector('button[type=submit]').classList.add('opacity-50')">
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">金额 (元) *</label>
+                        <input type="number" step="0.01" name="amount" required class="w-full px-4 py-4 text-3xl font-black border border-slate-200 rounded-xl focus:ring-2 focus:ring-orange-200 focus:border-orange-500 outline-none transition text-slate-800 bg-slate-50 placeholder-slate-300" placeholder="0.00">
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">收支类型</label>
+                            <select name="type" class="w-full px-3 py-3 border border-slate-200 rounded-xl outline-none bg-white text-slate-700 focus:border-orange-400 font-bold">
+                                <option value="expense">支出</option><option value="income">收入</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">消费分类</label>
+                            <select name="category" class="w-full px-3 py-3 border border-slate-200 rounded-xl outline-none bg-white text-slate-700 focus:border-orange-400 font-bold">
+                                <option value="餐饮美食">🍔 餐饮美食</option>
+                                <option value="服饰购物">🛍️ 服饰购物</option>
+                                <option value="交通出行">🚗 交通出行</option>
+                                <option value="休闲娱乐">🎮 休闲娱乐</option>
+                                <option value="住房物业">🏠 住房物业</option>
+                                <option value="其他">📦 其他</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">备注明细 (可选)</label>
+                        <input type="text" name="description" class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-orange-100 focus:border-orange-400 outline-none transition text-slate-700" placeholder="这笔钱花在哪了？">
+                    </div>
+                </div>
+                <div class="mt-8">
+                    <button type="submit" class="w-full py-4 bg-orange-500 hover:bg-orange-600 text-white rounded-2xl font-bold tracking-wide transition-all shadow-lg">确认记账</button>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
 {% endblock %}
