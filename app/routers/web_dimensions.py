@@ -33,7 +33,6 @@ def create_book_form(
     
     try:
         new_entry = create_entry(db, EntryCreate(title=title, content=content or f"收录书籍: {title}", entry_type="book"))
-        # 【修复 500 报错】：补齐后端校验所需的 quote 字段
         book_data = BookCreate(entry_id=new_entry.id, title=title, author=author or None, rating=int(rating) if rating else None, status=status, quote=content or None)
         create_book(db, book_data)
     except Exception as e:
@@ -58,7 +57,6 @@ def create_expense_form(
     from app.schemas.expense import ExpenseCreate
     from app.services.entry_service import create_entry
     try:
-        # 自动为你创建底层流水记录
         title_prefix = "支出" if type == "expense" else "收入"
         new_entry = create_entry(db, EntryCreate(title=f"{title_prefix}: {category}", content=description or f"记录了一笔{title_prefix}", entry_type="expense"))
         create_expense(db, ExpenseCreate(entry_id=new_entry.id, amount=amount, category=category, type=type, description=description or None))
@@ -67,6 +65,19 @@ def create_expense_form(
         
     if hx_request == "true": return HTMLResponse(status_code=200, headers={"HX-Redirect": "/finance"}, content="")
     return RedirectResponse(url="/finance", status_code=303)
+
+# ── Growth 个人成长与习惯无刷新打卡接口 ────────────────
+@router.post("/habit/{habit_id}/log", response_class=HTMLResponse)
+def log_habit_endpoint(request: Request, habit_id: int, db: Session = Depends(get_db)):
+    try:
+        # 调用底层 service 写入习惯打卡日志并更新连续天数
+        create_habit_log(db, habit_id)
+    except Exception as e:
+        logging.error(f"习惯打卡失败: {e}")
+    
+    # 获取更新后的习惯列表，仅返回局部 HTML 片段给 HTMX 渲染
+    updated_habits = list_habits(db, limit=50)
+    return templates.TemplateResponse(request, "partials/habits_list.html", {"habits": updated_habits})
 
 # ── 其他接口保留不变 ──
 @router.get("/health-tracker")

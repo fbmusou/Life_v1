@@ -54,12 +54,21 @@ def index(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
     })
 
 @router.get("/timeline", response_class=HTMLResponse)
-def timeline(request: Request, page: int = Query(1, ge=1), db: Session = Depends(get_db)) -> HTMLResponse:
-    entries, total, _ = list_entries(db, page=page, page_size=settings.TIMELINE_PAGE_SIZE)
-    has_more = (page * settings.TIMELINE_PAGE_SIZE) < total
+def timeline(request: Request, page: int = Query(1, ge=1), entry_type: str = Query("all"), db: Session = Depends(get_db)) -> HTMLResponse:
+    if entry_type and entry_type != "all":
+        # 如果带有过滤条件，直接使用 ORM 查询以保证极速过滤
+        query = db.query(Entry).filter(Entry.entry_type == entry_type)
+        total = query.count()
+        entries = query.order_by(Entry.timestamp_utc.desc()).offset((page - 1) * settings.TIMELINE_PAGE_SIZE).limit(settings.TIMELINE_PAGE_SIZE).all()
+        has_more = (page * settings.TIMELINE_PAGE_SIZE) < total
+    else:
+        # 全部视图使用默认逻辑
+        entries, total, _ = list_entries(db, page=page, page_size=settings.TIMELINE_PAGE_SIZE)
+        has_more = (page * settings.TIMELINE_PAGE_SIZE) < total
+
     ctx_entries = [_build_entry_context(e) for e in entries]
     return templates.TemplateResponse(request, "partials/timeline_feed.html", {
-        "entries": ctx_entries, "page": page, "has_more": has_more, "next_page": page + 1,
+        "entries": ctx_entries, "page": page, "has_more": has_more, "next_page": page + 1, "current_filter": entry_type
     })
 
 @router.get("/search")
@@ -81,7 +90,7 @@ def create_entry_form(
     from app.schemas.entry import EntryCreate
     create_entry(db, EntryCreate(**data))
     
-    # 【修复Bug核心】：强制非局部请求执行 303 网页重定向，解决卡死问题
+    # 强制非局部请求执行 303 网页重定向
     if hx_request == "true":
         return HTMLResponse(status_code=200, headers={"HX-Redirect": "/"}, content="")
     return RedirectResponse(url="/", status_code=303)

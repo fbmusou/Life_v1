@@ -1,9 +1,40 @@
-
-<div class="space-y-2">
+{% if habits %}
+<div class="flex flex-col gap-3">
     {% for h in habits %}
-    <div class="bg-white rounded-lg p-3 shadow-sm border border-slate-100 flex justify-between">
-        <span>{{ h.name }}</span>
-        <span class="text-sm text-slate-500">连续{{ h.streak_days }}天</span>
+    <div class="bg-slate-800/40 backdrop-blur-sm rounded-xl p-4 border border-slate-700/50 flex items-center justify-between group hover:bg-slate-800/80 transition-colors">
+        
+        <div class="flex items-center gap-4">
+            <div class="relative flex items-center justify-center w-10 h-10 shrink-0">
+                {% if h.streak_days > 0 %}
+                <div class="absolute inset-0 rounded-full border-2 border-emerald-400 opacity-20 group-hover:scale-110 transition-transform"></div>
+                <div class="absolute inset-0 rounded-full border-2 border-emerald-400 border-t-transparent animate-spin-slow"></div>
+                <span class="text-emerald-400 text-xs font-black shadow-[0_0_10px_rgba(52,211,153,0.5)]">{{ h.streak_days }}</span>
+                {% else %}
+                <div class="absolute inset-0 rounded-full border-2 border-slate-600"></div>
+                <span class="text-slate-500 text-xs font-black">0</span>
+                {% endif %}
+            </div>
+
+            <div>
+                <h3 class="font-bold text-slate-200 text-sm md:text-base leading-tight group-hover:text-white transition-colors">{{ h.name }}</h3>
+                <span class="text-[10px] text-slate-500 font-mono uppercase bg-slate-900/50 px-1.5 py-0.5 rounded border border-slate-800 mt-1 inline-block">{{ h.frequency }}</span>
+            </div>
+        </div>
+
+        <button hx-post="/habit/{{ h.id }}/log"
+                hx-target="#habits-container"
+                hx-swap="innerHTML"
+                class="shrink-0 w-10 h-10 rounded-full bg-slate-700/50 flex items-center justify-center text-slate-400 hover:bg-indigo-500 hover:text-white hover:shadow-[0_0_15px_rgba(99,102,241,0.6)] transition-all active:scale-90 border border-slate-600 hover:border-indigo-400"
+                title="注入能量 (打卡)">
+            ⚡
+        </button>
     </div>
     {% endfor %}
 </div>
+{% else %}
+<div class="bg-slate-800/30 rounded-2xl p-8 border border-slate-700/50 text-center border-dashed">
+    <span class="text-4xl block mb-3 opacity-50">✨</span>
+    <p class="text-slate-400 font-medium">星轨上空无一物</p>
+    <p class="text-sm text-slate-500 mt-1">建立一个微小的习惯作为起点</p>
+</div>
+{% endif %}

@@ -4,25 +4,23 @@
     {% include "partials/entry_card.html" %}
 {% endfor %}
 
-<!-- ── Infinite Scroll Sentinel ───────────────────────────────── -->
 {% if has_more %}
 <div id="page-sentinel"
-     hx-get="/timeline?page={{ next_page }}"
+     hx-get="/timeline?page={{ next_page }}&entry_type={{ current_filter | default('all') }}"
      hx-trigger="intersect once"
      hx-swap="outerHTML"
      hx-target="this"
-     class="py-8">
-    <div class="flex flex-col items-center gap-2 animate-pulse-soft">
-        <div class="w-5 h-5 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin"></div>
-        <span class="text-xs text-slate-400">加载更多...</span>
+     class="py-8 relative pl-4">
+    <div class="flex items-center gap-3">
+        <div class="w-2 h-2 rounded-full bg-indigo-500 animate-ping"></div>
+        <span class="text-xs text-indigo-400 font-mono tracking-widest uppercase">Fetching Memories...</span>
     </div>
 </div>
 {% else %}
-<div class="py-12 text-center">
-    <div class="inline-flex items-center gap-2 text-slate-300">
-        <span class="block w-8 h-px bg-slate-200"></span>
-        <span class="text-xs">— 已经到底了 —</span>
-        <span class="block w-8 h-px bg-slate-200"></span>
+<div class="py-12 relative pl-4 opacity-50">
+    <div class="inline-flex items-center gap-2 text-slate-400">
+        <span class="w-2 h-2 rounded-full bg-slate-300"></span>
+        <span class="text-xs font-mono tracking-widest uppercase">— End of Time —</span>
     </div>
 </div>
 {% endif %}

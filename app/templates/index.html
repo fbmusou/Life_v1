@@ -16,7 +16,6 @@
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-4 gap-5 mb-10">
-        
         <div class="md:col-span-2 bg-white rounded-[2rem] p-6 border border-slate-100 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
             <div class="flex justify-between items-center mb-5">
                 <h3 class="text-sm font-bold text-slate-700 flex items-center gap-2">
@@ -58,17 +57,39 @@
     <div class="mb-8">
         {% include "components/search_bar.html" %}
     </div>
-
     <div id="search-results-container"></div>
 
-    <div id="main-header" class="flex items-center justify-between mb-6 mt-12 pl-2">
-        <h2 class="text-lg font-bold text-slate-800 flex items-center gap-3">
-            <span class="w-1.5 h-5 bg-indigo-500 rounded-full"></span>
-            时间沉淀的轨迹
+    <div id="main-header" class="mb-6 mt-12 pl-2">
+        <h2 class="text-lg font-bold text-slate-800 flex items-center gap-3 mb-4">
+            <span class="w-1.5 h-5 bg-indigo-500 rounded-full shadow-[0_0_8px_rgba(99,102,241,0.6)]"></span>
+            Chronos 宇宙时间轴
         </h2>
+        
+        <div class="flex items-center gap-2 overflow-x-auto pb-2 hide-scrollbar">
+            <button data-filter-btn data-active="true" hx-get="/timeline?entry_type=all" hx-target="#timeline-container" 
+                    class="px-4 py-1.5 rounded-full text-sm font-bold bg-indigo-600 text-white shadow-md transition-transform hover:scale-105 shrink-0">
+                全部轨迹
+            </button>
+            <button data-filter-btn data-active="false" hx-get="/timeline?entry_type=note" hx-target="#timeline-container" 
+                    class="px-4 py-1.5 rounded-full text-sm font-bold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition-transform hover:scale-105 shrink-0">
+                ✍️ 碎碎念
+            </button>
+            <button data-filter-btn data-active="false" hx-get="/timeline?entry_type=book" hx-target="#timeline-container" 
+                    class="px-4 py-1.5 rounded-full text-sm font-bold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition-transform hover:scale-105 shrink-0">
+                📚 精神食粮
+            </button>
+            <button data-filter-btn data-active="false" hx-get="/timeline?entry_type=expense" hx-target="#timeline-container" 
+                    class="px-4 py-1.5 rounded-full text-sm font-bold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition-transform hover:scale-105 shrink-0">
+                💰 财富变动
+            </button>
+            <button data-filter-btn data-active="false" hx-get="/timeline?entry_type=travel" hx-target="#timeline-container" 
+                    class="px-4 py-1.5 rounded-full text-sm font-bold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition-transform hover:scale-105 shrink-0">
+                ✈️ 世界足迹
+            </button>
+        </div>
     </div>
 
-    <div id="timeline-container" class="pl-2">
+    <div id="timeline-container" class="relative pl-8 before:absolute before:left-[15px] before:top-4 before:bottom-0 before:w-[2px] before:bg-gradient-to-b before:from-indigo-500 before:via-purple-500/30 before:to-transparent">
         {% if entries %}
             {% include "partials/timeline_feed.html" %}
         {% else %}
@@ -76,4 +97,22 @@
         {% endif %}
     </div>
 </div>
+
+<script>
+document.addEventListener('htmx:afterRequest', function(evt) {
+    const el = evt.detail.elt;
+    if(el && el.hasAttribute('data-filter-btn')) {
+        document.querySelectorAll('[data-filter-btn]').forEach(btn => {
+            btn.className = "px-4 py-1.5 rounded-full text-sm font-bold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition-transform hover:scale-105 shrink-0";
+            btn.setAttribute('data-active', 'false');
+        });
+        el.className = "px-4 py-1.5 rounded-full text-sm font-bold bg-indigo-600 text-white shadow-md transition-transform hover:scale-105 shrink-0";
+        el.setAttribute('data-active', 'true');
+    }
+});
+</script>
+<style>
+.hide-scrollbar::-webkit-scrollbar { display: none; }
+.hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+</style>
 {% endblock %}
