@@ -1,6 +1,6 @@
 import re
-from fastapi import APIRouter, Depends, Form, Query, Request
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Depends, Form, Query, Request, Header
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -31,8 +31,20 @@ def timeline(request: Request, page: int = Query(1, ge=1), db: Session = Depends
         "entries": ctx_entries, "page": page, "has_more": has_more, "next_page": page + 1,
     })
 
-@router.get("/search", response_class=HTMLResponse)
-def search(request: Request, q: str = Query("", alias="q"), entry_type: str = Query("", alias="entry_type"), tag: str = Query("", alias="tag"), page: int = Query(1, ge=1), db: Session = Depends(get_db)) -> HTMLResponse:
+@router.get("/search")
+def search(
+    request: Request, 
+    q: str = Query("", alias="q"), 
+    entry_type: str = Query("", alias="entry_type"), 
+    tag: str = Query("", alias="tag"), 
+    page: int = Query(1, ge=1), 
+    db: Session = Depends(get_db),
+    hx_request: str | None = Header(None, alias="HX-Request")
+):
+    # 【修复核心】：如果是不正常访问导致了乱入，一律强制返回好看的首页
+    if hx_request != "true":
+        return RedirectResponse(url="/", status_code=303)
+
     query = q.strip()
     et = entry_type if entry_type else None
     tg = tag if tag else None

@@ -1,7 +1,6 @@
 {# ── Search bar component ── #}
 <div id="search-bar-container" class="relative">
     <div class="relative">
-        <!-- Search icon -->
         <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -15,6 +14,7 @@
             id="search-input"
             placeholder="搜索你的记忆... (标题、内容、地点、心情、标签)"
             autocomplete="off"
+            onkeydown="if(event.keyCode===13) event.preventDefault();" 
             hx-get="/search"
             hx-trigger="keyup changed delay:300ms"
             hx-target="#search-results-container"
@@ -26,7 +26,6 @@
                    outline-none transition-all shadow-sm hover:shadow-md"
         >
 
-        <!-- Spinner -->
         <span id="search-spinner"
               class="htmx-indicator absolute right-4 top-1/2 -translate-y-1/2 text-indigo-500">
             <svg class="animate-spin w-5 h-5" fill="none" viewBox="0 0 24 24">
@@ -36,7 +35,6 @@
             </svg>
         </span>
 
-        <!-- Clear button -->
         <button type="button"
                 id="search-clear-btn"
                 onclick="clearSearch()"
@@ -48,9 +46,7 @@
         </button>
     </div>
 
-    <!-- 筛选行 — 始终可见 -->
     <div class="flex gap-2 mt-3 flex-wrap items-center">
-        <!-- 快捷筛选按钮 -->
         <span class="text-xs text-slate-400">快捷筛选：</span>
         <button hx-get="/search?q=日记" hx-target="#search-results-container" hx-swap="innerHTML"
                 class="text-xs px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-500
@@ -76,7 +72,6 @@
             🔄 全部
         </button>
 
-        <!-- 类别筛选下拉框 -->
         <span class="text-xs text-slate-400 ml-2">类别：</span>
         <select id="category-filter" onchange="onCategoryChange()"
                 class="text-xs px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600
@@ -115,7 +110,7 @@
         toggle();
     })();
 
-    // 类别筛选变化时，结合当前搜索词重新搜索
+    // 这里是修复核心：通知系统只在原地刷新列表，绝对不要跳转网页
     function onCategoryChange() {
         var val = document.getElementById('category-filter').value;
         var inp = document.getElementById('search-input');
@@ -123,7 +118,14 @@
         var url = '/search?';
         if (query) url += 'q=' + encodeURIComponent(query) + '&';
         if (val) url += 'entry_type=' + val;
-        window.location.href = url;
+        
+        var header = document.getElementById('main-header');
+        var timeline = document.getElementById('timeline-container');
+        if (header) header.style.display = 'none';
+        if (timeline) timeline.style.display = 'none';
+
+        // 使用 ajax 原地请求，解决白屏问题
+        htmx.ajax('GET', url, {target: '#search-results-container', swap: 'innerHTML'});
     }
 
     // 清除搜索，恢复时间线
@@ -134,7 +136,6 @@
         document.getElementById('main-header').style.display = '';
         document.getElementById('timeline-container').style.display = '';
         document.getElementById('category-filter').value = '';
-        // Reset URL to home without search params
         if (window.history.replaceState) {
             window.history.replaceState({}, '', '/');
         }
