@@ -16,7 +16,7 @@ from app.services import (
 
 router = APIRouter()
 
-# ── Book 精神食粮库接口修复 ───────────────────────────
+# ── Book 精神食粮库接口 ───────────────────────────
 @router.get("/book")
 def book_page(request: Request, db: Session = Depends(get_db)):
     return templates.TemplateResponse(request, "dimension_book.html", {"books": list_books(db, limit=100)})
@@ -41,7 +41,24 @@ def create_book_form(
     if hx_request == "true": return HTMLResponse(status_code=200, headers={"HX-Redirect": "/book"}, content="")
     return RedirectResponse(url="/book", status_code=303)
 
-# ── Finance 财富控制台全新接口 ────────────────────────
+# ── 【新增】Book HTMX 无刷新状态切换接口 ──
+@router.post("/book/{book_id}/status", response_class=HTMLResponse)
+def update_book_status(request: Request, book_id: int, status: str = Form(...), db: Session = Depends(get_db)):
+    from app.models.book import Book
+    try:
+        book = db.query(Book).filter(Book.id == book_id).first()
+        if book and status in ["want", "reading", "read"]:
+            book.status = status
+            db.commit()
+    except Exception as e:
+        logging.error(f"更新书籍状态失败: {e}")
+    
+    # 状态更新后，局部返回更新后的书架列表供 HTMX 原地替换
+    updated_books = list_books(db, limit=100)
+    return templates.TemplateResponse(request, "partials/book_list.html", {"books": updated_books})
+
+
+# ── Finance 财富控制台接口 ────────────────────────
 @router.get("/finance")
 def finance_page(request: Request, year: int = Query(None), month: int = Query(None), db: Session = Depends(get_db)):
     summary = get_monthly_summary(db, year, month) if year and month else None
@@ -70,12 +87,10 @@ def create_expense_form(
 @router.post("/habit/{habit_id}/log", response_class=HTMLResponse)
 def log_habit_endpoint(request: Request, habit_id: int, db: Session = Depends(get_db)):
     try:
-        # 调用底层 service 写入习惯打卡日志并更新连续天数
         create_habit_log(db, habit_id)
     except Exception as e:
         logging.error(f"习惯打卡失败: {e}")
     
-    # 获取更新后的习惯列表，仅返回局部 HTML 片段给 HTMX 渲染
     updated_habits = list_habits(db, limit=50)
     return templates.TemplateResponse(request, "partials/habits_list.html", {"habits": updated_habits})
 
