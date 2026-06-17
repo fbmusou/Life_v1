@@ -1,0 +1,16 @@
+
+<div class="space-y-3">
+    {% for r in records %}
+    <div class="bg-white rounded-lg p-4 shadow-sm border border-slate-100">
+        <div class="flex justify-between">
+            <span class="text-sm font-medium">{{ r.updated_at[:10] }}</span>
+            <span class="text-sm text-slate-500">{{ r.mood }}</span>
+        </div>
+        <div class="flex gap-4 mt-2 text-sm text-slate-600">
+            {% if r.weight_kg %}<span>体重: {{ r.weight_kg }}kg</span>{% endif %}
+            {% if r.sleep_hours %}<span>睡眠: {{ r.sleep_hours }}h</span>{% endif %}
+            {% if r.steps %}<span>步数: {{ r.steps }}</span>{% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>

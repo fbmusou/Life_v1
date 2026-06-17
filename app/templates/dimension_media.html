@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}电影剧集 · 人生档案馆{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-8">
+    <h1 class="text-2xl font-bold text-slate-800 mb-6">🎬 电影剧集</h1>
+    {% if movies %}
+    <div class="space-y-3">
+        {% for m in movies %}
+        <div class="bg-white rounded-lg p-4 shadow-sm border border-slate-100">
+            <div class="flex justify-between items-start">
+                <div>
+                    <h3 class="font-medium text-slate-800">{{ m.title }}</h3>
+                    {% if m.director %}<p class="text-sm text-slate-500">导演: {{ m.director }}</p>{% endif %}
+                    {% if m.country or m.year %}<p class="text-xs text-slate-400 mt-1">{% if m.country %}{{ m.country }}{% endif %}{% if m.country and m.year %} · {% endif %}{% if m.year %}{{ m.year }}{% endif %}</p>{% endif %}
+                </div>
+                <span class="text-xs px-2 py-1 rounded-full {% if m.status == 'finished' %}bg-green-100 text-green-700{% elif m.status == 'watching' %}bg-blue-100 text-blue-700{% else %}bg-gray-100 text-gray-700{% endif %}">{{ {'want':'想看','watching':'在看','finished':'看过','abandoned':'弃剧'}.get(m.status, m.status) }}</span>
+            </div>
+            {% if m.rating %}<div class="mt-2 text-yellow-500 text-sm">{{ '⭐' * m.rating }}</div>{% endif %}
+            {% if m.quote %}<p class="text-sm text-slate-600 italic mt-2">"{{ m.quote[:100] }}"</p>{% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center py-16 text-slate-400"><p class="text-4xl mb-4">🎬</p><p>还没有影视记录</p></div>
+    {% endif %}
+</div>
+{% endblock %}

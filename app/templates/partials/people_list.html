@@ -1,0 +1,10 @@
+
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    {% for p in people %}
+    <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-100">
+        <h3 class="font-semibold">{{ p.name }}</h3>
+        <p class="text-sm text-slate-500">{{ p.relation }}</p>
+        {% if p.description %}<p class="text-xs text-slate-400 mt-1">{{ p.description[:100] }}</p>{% endif %}
+    </div>
+    {% endfor %}
+</div>

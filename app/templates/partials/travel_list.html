@@ -1,0 +1,10 @@
+
+<div class="space-y-4">
+    {% for t in trips %}
+    <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-100">
+        <h3 class="font-semibold">{{ t.name }}</h3>
+        <p class="text-sm text-slate-500">{{ t.destination }}</p>
+        <p class="text-xs text-slate-400 mt-1">{{ t.start_date }} ~ {{ t.end_date }}</p>
+    </div>
+    {% endfor %}
+</div>

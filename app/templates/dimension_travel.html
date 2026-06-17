@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}旅行足迹 · 人生档案馆{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-8">
+    <h1 class="text-2xl font-bold text-slate-800 mb-6">🗺️ 旅行足迹</h1>
+    {% if trips %}
+    <div class="space-y-4">
+        {% for t in trips %}
+        <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-100">
+            <h3 class="font-semibold text-slate-800">{{ t.name }}</h3>
+            {% if t.destination %}<p class="text-sm text-slate-500">{{ t.destination }}</p>{% endif %}
+            <div class="flex gap-4 mt-2 text-xs text-slate-400">
+                {% if t.start_date %}<span>📅 {{ t.start_date.strftime('%Y-%m-%d') if t.start_date is string else t.start_date }}</span>{% endif %}
+                {% if t.end_date %}<span>→ {{ t.end_date.strftime('%Y-%m-%d') if t.end_date is string else t.end_date }}</span>{% endif %}
+                {% if t.budget %}<span>💰 预算: ¥{{ "%.0f"|format(t.budget) }}</span>{% endif %}
+            </div>
+            {% if t.description %}<p class="text-sm text-slate-600 mt-2">{{ t.description[:200] }}</p>{% endif %}
+            {% if t.locations %}
+            <div class="mt-3 pt-3 border-t border-slate-100">
+                <p class="text-xs text-slate-400 mb-2">途经站点:</p>
+                <div class="flex flex-wrap gap-2">
+                    {% for loc in t.locations %}
+                    <span class="text-xs px-2 py-1 bg-slate-50 rounded-full">{{ loc.name }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center py-16 text-slate-400"><p class="text-4xl mb-4">🗺️</p><p>还没有旅行记录</p></div>
+    {% endif %}
+</div>
+{% endblock %}

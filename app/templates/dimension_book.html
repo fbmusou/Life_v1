@@ -1,0 +1,65 @@
+
+{% extends "base.html" %}
+{% block title %}读书笔记 · 人生档案馆{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-8">
+    <div class="flex items-center justify-between mb-6 flex-wrap gap-2">
+        <h1 class="text-2xl font-bold text-slate-800">📚 读书笔记</h1>
+        <div class="flex items-center gap-2">
+            <select id="book-status-filter" onchange="filterBooks()"
+                    class="text-xs px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-600
+                           focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 outline-none transition-all">
+                <option value="all">全部状态</option>
+                <option value="finished">读完</option>
+                <option value="reading">在读</option>
+                <option value="want">想读</option>
+                <option value="abandoned">放弃</option>
+            </select>
+            <span class="text-sm text-slate-500" id="book-count">{{ books|length }} 本书</span>
+        </div>
+    </div>
+    {% if books %}
+    <div class="space-y-4" id="books-container">
+        {% for book in books %}
+        <div class="book-card bg-white rounded-xl p-5 shadow-sm border border-slate-100"
+             data-status="{{ book.status }}">
+            <div class="flex items-start justify-between">
+                <div>
+                    <h3 class="font-semibold text-slate-800">{{ book.title or '未命名' }}</h3>
+                    <p class="text-sm text-slate-500">{{ book.author or '未知作者' }}</p>
+                    {% if book.translator %}<p class="text-xs text-slate-400">译者: {{ book.translator }}</p>{% endif %}
+                </div>
+                <span class="text-xs px-2 py-1 rounded-full {% if book.status == 'finished' %}bg-green-100 text-green-700{% elif book.status == 'reading' %}bg-blue-100 text-blue-700{% else %}bg-gray-100 text-gray-700{% endif %}">{{ {'want':'想读','reading':'在读','finished':'读完','abandoned':'放弃'}.get(book.status, book.status) }}</span>
+            </div>
+            {% if book.rating %}<div class="mt-2 text-yellow-500">{{ '⭐' * book.rating }}</div>{% endif %}
+            {% if book.quote %}<p class="mt-2 text-sm text-slate-600 italic">"{{ book.quote[:200] }}"</p>{% endif %}
+            {% if book.pages_total %}<p class="text-xs text-slate-400 mt-1">共 {{ book.pages_total }} 页{% if book.pages_read %}，已读 {{ book.pages_read }} 页{% endif %}</p>{% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center py-16 text-slate-400">
+        <p class="text-4xl mb-4">📚</p>
+        <p>还没有读书笔记，开始记录吧！</p>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+function filterBooks() {
+    const status = document.getElementById('book-status-filter').value;
+    const cards = document.querySelectorAll('.book-card');
+    let visible = 0;
+    cards.forEach(card => {
+        const cardStatus = card.dataset.status;
+        if (status === 'all' || cardStatus === status) {
+            card.style.display = '';
+            visible++;
+        } else {
+            card.style.display = 'none';
+        }
+    });
+    document.getElementById('book-count').textContent = visible + ' 本书';
+}
+</script>
+{% endblock %}

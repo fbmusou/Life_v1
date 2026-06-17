@@ -1,0 +1,142 @@
+{# ── Search bar component ── #}
+<div id="search-bar-container" class="relative">
+    <div class="relative">
+        <!-- Search icon -->
+        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+        </span>
+
+        <input
+            type="search"
+            name="q"
+            id="search-input"
+            placeholder="搜索你的记忆... (标题、内容、地点、心情、标签)"
+            autocomplete="off"
+            hx-get="/search"
+            hx-trigger="keyup changed delay:300ms"
+            hx-target="#search-results-container"
+            hx-indicator="#search-spinner"
+            hx-swap="innerHTML"
+            class="w-full pl-12 pr-12 py-3.5 bg-white border border-slate-200 rounded-2xl
+                   text-slate-700 placeholder-slate-400
+                   focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400
+                   outline-none transition-all shadow-sm hover:shadow-md"
+        >
+
+        <!-- Spinner -->
+        <span id="search-spinner"
+              class="htmx-indicator absolute right-4 top-1/2 -translate-y-1/2 text-indigo-500">
+            <svg class="animate-spin w-5 h-5" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                <path class="opacity-75" fill="currentColor"
+                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+            </svg>
+        </span>
+
+        <!-- Clear button -->
+        <button type="button"
+                id="search-clear-btn"
+                onclick="clearSearch()"
+                class="hidden absolute right-4 top-1/2 -translate-y-1/2
+                       text-slate-400 hover:text-slate-600 transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+        </button>
+    </div>
+
+    <!-- 筛选行 — 始终可见 -->
+    <div class="flex gap-2 mt-3 flex-wrap items-center">
+        <!-- 快捷筛选按钮 -->
+        <span class="text-xs text-slate-400">快捷筛选：</span>
+        <button hx-get="/search?q=日记" hx-target="#search-results-container" hx-swap="innerHTML"
+                class="text-xs px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-500
+                       hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200
+                       transition-all shadow-sm">
+            📔 日记
+        </button>
+        <button hx-get="/search?q=旅行" hx-target="#search-results-container" hx-swap="innerHTML"
+                class="text-xs px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-500
+                       hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200
+                       transition-all shadow-sm">
+            ✈️ 旅行
+        </button>
+        <button hx-get="/search?q=里程碑" hx-target="#search-results-container" hx-swap="innerHTML"
+                class="text-xs px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-500
+                       hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200
+                       transition-all shadow-sm">
+            🏆 里程碑
+        </button>
+        <button onclick="clearSearch()"
+                class="text-xs px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-500
+                       hover:bg-slate-100 hover:text-slate-700 transition-all shadow-sm">
+            🔄 全部
+        </button>
+
+        <!-- 类别筛选下拉框 -->
+        <span class="text-xs text-slate-400 ml-2">类别：</span>
+        <select id="category-filter" onchange="onCategoryChange()"
+                class="text-xs px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600
+                       focus:ring-2 focus:ring-indigo-200 outline-none">
+            <option value="">全部</option>
+            <option value="note">📝 笔记</option>
+            <option value="journal">📔 日记</option>
+            <option value="milestone">🏆 里程碑</option>
+            <option value="dream">💭 梦境</option>
+            <option value="idea">💡 灵感</option>
+            <option value="travel">✈️ 旅行</option>
+            <option value="book">📖 读书</option>
+            <option value="movie">🎬 电影</option>
+            <option value="music">🎵 音乐</option>
+            <option value="expense">💰 财务</option>
+            <option value="health">❤️ 健康</option>
+            <option value="trip">🗺️ 旅程</option>
+            <option value="person">👥 人际</option>
+            <option value="goal">🎯 目标</option>
+            <option value="habit">🔄 习惯</option>
+            <option value="capsule">⏳ 胶囊</option>
+        </select>
+    </div>
+</div>
+
+<script>
+    // 显示/隐藏清除按钮
+    (function() {
+        var inp = document.getElementById('search-input');
+        var btn = document.getElementById('search-clear-btn');
+        if (!inp || !btn) return;
+        function toggle() {
+            btn.classList.toggle('hidden', !inp.value);
+        }
+        inp.addEventListener('input', toggle);
+        toggle();
+    })();
+
+    // 类别筛选变化时，结合当前搜索词重新搜索
+    function onCategoryChange() {
+        var val = document.getElementById('category-filter').value;
+        var inp = document.getElementById('search-input');
+        var query = inp ? inp.value.trim() : '';
+        var url = '/search?';
+        if (query) url += 'q=' + encodeURIComponent(query) + '&';
+        if (val) url += 'entry_type=' + val;
+        window.location.href = url;
+    }
+
+    // 清除搜索，恢复时间线
+    function clearSearch() {
+        var inp = document.getElementById('search-input');
+        if (inp) inp.value = '';
+        document.getElementById('search-results-container').innerHTML = '';
+        document.getElementById('main-header').style.display = '';
+        document.getElementById('timeline-container').style.display = '';
+        document.getElementById('category-filter').value = '';
+        // Reset URL to home without search params
+        if (window.history.replaceState) {
+            window.history.replaceState({}, '', '/');
+        }
+    }
+</script>

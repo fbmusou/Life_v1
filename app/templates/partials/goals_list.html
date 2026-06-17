@@ -1,0 +1,14 @@
+
+<div class="space-y-3">
+    {% for g in goals %}
+    <div class="bg-white rounded-lg p-4 shadow-sm border border-slate-100">
+        <div class="flex justify-between">
+            <span class="font-medium">{{ g.title }}</span>
+            <span class="text-sm text-slate-500">{{ g.progress }}%</span>
+        </div>
+        <div class="mt-2 bg-slate-100 rounded-full h-2">
+            <div class="bg-indigo-500 h-2 rounded-full" style="width: {{ g.progress }}%"></div>
+        </div>
+    </div>
+    {% endfor %}
+</div>

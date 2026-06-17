@@ -1,0 +1,41 @@
+# Life Archive — .gitignore
+# Database, media, exports, and caches — never commit
+
+# Database
+data/*.db
+data/*.db-shm
+data/*.db-wal
+
+# Media storage
+storage/
+
+# Export output
+exports/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Virtual environment
+.venv/
+venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env (never commit secrets)
+.env
+
+# Server management (auto-generated)
+.life-archive.pid
+.life-archive.log

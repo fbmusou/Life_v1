@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}健康追踪 · 人生档案馆{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-8">
+    <h1 class="text-2xl font-bold text-slate-800 mb-6">🏃 健康追踪</h1>
+    {% if records %}
+    <div class="space-y-3 mb-8">
+        {% for r in records %}
+        <div class="bg-white rounded-lg p-4 shadow-sm border border-slate-100">
+            <div class="flex justify-between items-center">
+                <span class="text-sm font-medium">{{ r.updated_at.strftime('%Y-%m-%d') if r.updated_at else '' }}</span>
+                <span class="text-sm text-slate-500">{% if r.mood_score %}心情: {{ r.mood_score }}/10{% else %}-{% endif %}</span>
+            </div>
+            <div class="flex gap-4 mt-2 text-sm text-slate-600 flex-wrap">
+                {% if r.weight_kg %}<span>体重: {{ r.weight_kg }}kg</span>{% endif %}
+                {% if r.bmi %}<span>BMI: {{ r.bmi }}</span>{% endif %}
+                {% if r.sleep_hours %}<span>睡眠: {{ r.sleep_hours }}h</span>{% endif %}
+                {% if r.steps %}<span>步数: {{ r.steps }}</span>{% endif %}
+                {% if r.calories %}<span>卡路里: {{ r.calories }}</span>{% endif %}
+                {% if r.heart_rate %}<span>心率: {{ r.heart_rate }}</span>{% endif %}
+                {% if r.blood_pressure_sys %}<span>血压: {{ r.blood_pressure_sys }}/{{ r.blood_pressure_dia }}</span>{% endif %}
+            </div>
+            {% if r.notes %}<p class="text-xs text-slate-400 mt-2">{{ r.notes }}</p>{% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if checkups %}
+    <h2 class="text-lg font-semibold mb-3 mt-8">体检记录</h2>
+    <div class="space-y-3">
+        {% for c in checkups %}
+        <div class="bg-white rounded-lg p-4 shadow-sm border border-slate-100">
+            <div class="flex justify-between items-center">
+                <span class="font-medium">{{ c.test_name }}</span>
+                <span class="text-sm text-slate-500">{{ c.date.strftime('%Y-%m-%d') if c.date else '' }}</span>
+            </div>
+            {% if c.hospital %}<p class="text-xs text-slate-400 mt-1">🏥 {{ c.hospital }}</p>{% endif %}
+            {% if c.result %}<p class="text-sm text-slate-600 mt-2">{{ c.result[:200] }}</p>{% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

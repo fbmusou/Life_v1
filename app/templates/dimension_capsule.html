@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}时间胶囊 · 人生档案馆{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-8">
+    <h1 class="text-2xl font-bold text-slate-800 mb-6">🌱 时间胶囊</h1>
+    {% if capsules %}
+    <div class="space-y-4">
+        {% for c in capsules %}
+        <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-100">
+            <div class="flex justify-between items-start">
+                <h3 class="font-semibold text-slate-800">{{ c.title }}</h3>
+                {% if c.label %}<span class="text-xs px-2 py-1 rounded-full bg-amber-50 text-amber-600">{{ c.label }}</span>{% endif %}
+            </div>
+            <p class="text-sm text-slate-500 mt-1">计划开启日期: {{ c.open_date.strftime('%Y-%m-%d') if c.open_date is string else c.open_date }}</p>
+            {% if c.is_opened %}
+                <p class="text-sm text-slate-700 mt-2">{{ c.content }}</p>
+                <p class="text-xs text-green-600 mt-1">✅ 已开启</p>
+            {% else %}
+                <p class="text-xs text-amber-600 mt-2">🔒 尚未开启</p>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center py-16 text-slate-400"><p class="text-4xl mb-4">🌱</p><p>还没有时间胶囊</p></div>
+    {% endif %}
+</div>
+{% endblock %}

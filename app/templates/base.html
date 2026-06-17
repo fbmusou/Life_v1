@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Life Archive · 人生档案馆{% endblock %}</title>
+
+    <!-- Tailwind Play CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"PingFang SC"', '"Microsoft YaHei"', '"Helvetica Neue"', 'Arial', 'sans-serif'],
+                        serif: ['"Noto Serif SC"', '"Songti SC"', 'Georgia', 'serif'],
+                    },
+                }
+            }
+        }
+    </script>
+
+    <!-- HTMX 2.x (local copy) -->
+    <script src="/static/js/htmx.min.js"></script>
+
+    <style>
+        .htmx-swapping { opacity: 0; transition: opacity 150ms ease; }
+        .htmx-settling { opacity: 1; transition: opacity 150ms ease; }
+        .htmx-indicator { opacity: 0; transition: opacity 200ms ease-in; }
+        .htmx-request .htmx-indicator,
+        .htmx-request.htmx-indicator { opacity: 1; }
+        mark {
+            background: linear-gradient(180deg, transparent 60%, #c7d2fe 60%);
+            padding: 0 2px; border-radius: 2px; color: inherit;
+        }
+        .entry-card { transition: transform 150ms ease, box-shadow 150ms ease; }
+        .entry-card:hover { transform: translateY(-2px); box-shadow: 0 12px 30px -10px rgba(0,0,0,0.08); }
+        @keyframes pulse-soft { 0%,100%{opacity:.4} 50%{opacity:1} }
+        .animate-pulse-soft { animation: pulse-soft 2s cubic-bezier(.4,0,.6,1) infinite; }
+        /* Sidebar styles */
+        .nav-item { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; border-radius: 0.5rem; font-size: 0.875rem; color: #64748b; text-decoration: none; transition: all 150ms; }
+        .nav-item:hover { background: #f1f5f9; color: #1e293b; }
+        .nav-item.active { background: #eef2ff; color: #4f46e5; font-weight: 600; }
+        .sidebar-toggle { display: none; }
+        @media (max-width: 768px) {
+            .sidebar { display: none !important; }
+            .sidebar-toggle { display: block; }
+            .main-with-sidebar { padding-left: 0 !important; }
+        }
+        /* Modal styles */
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 100; display: flex; align-items: center; justify-content: center; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col antialiased">
+
+    <!-- ── Navigation (frosted glass) ──────────────────────────── -->
+    <nav class="bg-white/80 backdrop-blur-md border-b border-slate-200/60 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
+            <a href="/" class="flex items-center gap-2.5 group">
+                <span class="text-xl">📦</span>
+                <span class="font-semibold text-slate-800 tracking-tight group-hover:text-indigo-600 transition-colors">
+                    Life Archive
+                </span>
+                <span class="hidden sm:inline text-xs text-slate-400 font-medium tracking-wide">
+                    人生档案馆
+                </span>
+            </a>
+            <div class="flex items-center gap-3">
+                <a href="/" class="text-sm text-slate-500 hover:text-slate-800 transition-colors px-2 py-1 rounded-lg hover:bg-slate-100">时间轴</a>
+                <button onclick="document.getElementById('new-entry-modal')?.classList.toggle('hidden')"
+                        class="text-sm bg-indigo-500 hover:bg-indigo-600 text-white px-4 py-2 rounded-xl font-medium transition-all shadow-sm">
+                    + 新记录
+                </button>
+                <button onclick="document.getElementById('nav-sidebar')?.classList.toggle('hidden')"
+                        class="sidebar-toggle text-slate-500 hover:text-slate-800">☰</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="flex flex-1 max-w-7xl mx-auto">
+        <!-- ── Sidebar ──────────────────────────────────────────── -->
+        <aside id="nav-sidebar" class="sidebar w-64 min-h-[calc(100vh-3.5rem)] border-r border-slate-200/60 bg-white/40 p-4 sticky top-14 self-start flex-shrink-0 overflow-y-auto">
+            <div class="mb-6">
+                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 px-2">核心</h3>
+                <nav class="space-y-1">
+                    <a href="/" class="nav-item {% if request.url.path == '/' %}active{% endif %}">
+                        <span>📝</span> 时间轴
+                    </a>
+                    <a href="/stats" class="nav-item {% if request.url.path == '/stats' or request.url.path.startswith('/stats?') %}active{% endif %}">
+                        <span>📊</span> 统计年鉴
+                    </a>
+                </nav>
+            </div>
+            <div class="mb-6">
+                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 px-2">书影音</h3>
+                <nav class="space-y-1">
+                    <a href="/book" class="nav-item {% if request.url.path == '/book' %}active{% endif %}">
+                        <span>📚</span> 读书笔记
+                    </a>
+                    <a href="/media" class="nav-item {% if 'media' in request.url.path %}active{% endif %}">
+                        <span>🎬</span> 电影剧集
+                    </a>
+                    <a href="/music" class="nav-item {% if 'music' in request.url.path %}active{% endif %}">
+                        <span>🎵</span> 音乐记忆
+                    </a>
+                </nav>
+            </div>
+            <div class="mb-6">
+                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 px-2">生活</h3>
+                <nav class="space-y-1">
+                    <a href="/finance" class="nav-item {% if 'finance' in request.url.path %}active{% endif %}">
+                        <span>💰</span> 财务年鉴
+                    </a>
+                    <a href="/health-tracker" class="nav-item {% if 'health-tracker' in request.url.path %}active{% endif %}">
+                        <span>🏃</span> 健康追踪
+                    </a>
+                    <a href="/travel" class="nav-item {% if 'travel' in request.url.path %}active{% endif %}">
+                        <span>🗺️</span> 旅行足迹
+                    </a>
+                    <a href="/people" class="nav-item {% if 'people' in request.url.path %}active{% endif %}">
+                        <span>👥</span> 人际关系
+                    </a>
+                </nav>
+            </div>
+            <div class="mb-6">
+                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 px-2">成长</h3>
+                <nav class="space-y-1">
+                    <a href="/growth" class="nav-item {% if 'growth' in request.url.path %}active{% endif %}">
+                        <span>🎯</span> 目标与习惯
+                    </a>
+                    <a href="/home" class="nav-item {% if 'home' in request.url.path %}active{% endif %}">
+                        <span>🏠</span> 生活空间
+                    </a>
+                    <a href="/capsule" class="nav-item {% if 'capsule' in request.url.path %}active{% endif %}">
+                        <span>🌱</span> 时间胶囊
+                    </a>
+                </nav>
+            </div>
+        </aside>
+
+        <!-- ── Main Content ─────────────────────────────────────── -->
+        <main class="flex-1 main-with-sidebar min-w-0">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <!-- ── Footer ──────────────────────────────────────────────── -->
+    <footer class="border-t border-slate-200/60 py-8 mt-12">
+        <div class="max-w-4xl mx-auto px-4 text-center text-xs text-slate-400">
+            <p>Life Archive · 人生档案馆 — 你的数字生命载体</p>
+            <p class="mt-1">数据完全本地存储 · 纯文本优先 · 30年可读性保障</p>
+        </div>
+    </footer>
+
+    <!-- ── Toast ───────────────────────────────────────────────── -->
+    <div id="toast"
+         class="fixed bottom-6 right-6 z-50 bg-slate-800 text-white text-sm px-4 py-2.5 rounded-xl shadow-lg opacity-0 translate-y-4 transition-all duration-300 pointer-events-none"
+         hx-on::after-settle="
+            const el = document.getElementById('toast');
+            el.classList.remove('opacity-0', 'translate-y-4');
+            setTimeout(() => { el.classList.add('opacity-0', 'translate-y-4'); }, 2500);
+         ">
+    </div>
+
+    <script>
+    // Open edit modal — reads data from clicked button's data-* attributes
+    function openEditModal(id) {
+        var btn = event.currentTarget;
+        document.getElementById('edit-entry-id').value = id;
+        document.getElementById('edit-entry-form').setAttribute('hx-post', '/entry/' + id + '/edit');
+        document.getElementById('edit-entry-title').value = btn.getAttribute('data-edit-title') || '';
+        document.getElementById('edit-entry-content').value = btn.getAttribute('data-edit-content') || '';
+        document.getElementById('edit-entry-type').value = btn.getAttribute('data-edit-type') || 'note';
+        document.getElementById('edit-entry-mood').value = btn.getAttribute('data-edit-mood') || '';
+        document.getElementById('edit-entry-location').value = btn.getAttribute('data-edit-location') || '';
+        document.getElementById('edit-entry-tags').value = btn.getAttribute('data-edit-tags') || '';
+        document.getElementById('edit-entry-modal').classList.remove('hidden');
+    }
+
+    function closeEditModal() {
+        document.getElementById('edit-entry-modal').classList.add('hidden');
+    }
+    </script>
+
+    <!-- ── New Entry Modal ─────────────────────────────────────── -->
+    <div id="new-entry-modal" class="hidden modal-overlay" onclick="if(event.target===this)this.classList.add('hidden')">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg mx-4 overflow-hidden">
+            <div class="bg-gradient-to-r from-indigo-500 to-purple-500 px-6 py-4">
+                <h3 class="text-white font-semibold text-lg">新记录</h3>
+            </div>
+            <form hx-post="/entry" hx-target="#toast" hx-swap="none" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">类型</label>
+                    <select name="entry_type" id="entry-type-select" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                        <option value="note">📝 碎片笔记</option>
+                        <option value="journal">📔 日记</option>
+                        <option value="milestone">🏆 里程碑</option>
+                        <option value="dream">💤 梦境</option>
+                        <option value="idea">💡 灵感</option>
+                        <option value="book">📚 读书笔记</option>
+                        <option value="movie">🎬 电影剧集</option>
+                        <option value="music">🎵 音乐</option>
+                        <option value="travel">🗺️ 旅行</option>
+                        <option value="expense">💰 支出</option>
+                        <option value="health">🏃 健康</option>
+                        <option value="person">👥 人物</option>
+                        <option value="goal">🎯 目标</option>
+                        <option value="capsule">🌱 时间胶囊</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">标题</label>
+                    <input type="text" name="title" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500" placeholder="可选">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">内容 *</label>
+                    <textarea name="content" required rows="4" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500" placeholder="记录你的想法..."></textarea>
+                </div>
+                <div class="flex gap-4">
+                    <div class="flex-1">
+                        <label class="block text-sm font-medium text-slate-700 mb-1">心情</label>
+                        <select name="mood" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                            <option value="">无</option>
+                            <option value="happy">😊 开心</option>
+                            <option value="calm">😌 平静</option>
+                            <option value="sad">😢 难过</option>
+                            <option value="excited">🤩 兴奋</option>
+                            <option value="anxious">😰 焦虑</option>
+                            <option value="angry">😠 生气</option>
+                        </select>
+                    </div>
+                    <div class="flex-1">
+                        <label class="block text-sm font-medium text-slate-700 mb-1">地点</label>
+                        <input type="text" name="location_name" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="可选">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">标签</label>
+                    <input type="text" name="tags" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="逗号分隔">
+                </div>
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="document.getElementById('new-entry-modal').classList.add('hidden')"
+                            class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">取消</button>
+                    <button type="submit" class="px-6 py-2 text-sm bg-indigo-500 hover:bg-indigo-600 text-white rounded-lg font-medium">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ── Edit Entry Modal ────────────────────────────────────── -->
+    <div id="edit-entry-modal" class="hidden modal-overlay" onclick="if(event.target===this)closeEditModal()">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg mx-4 overflow-hidden">
+            <div class="bg-gradient-to-r from-blue-500 to-indigo-500 px-6 py-4">
+                <h3 class="text-white font-semibold text-lg">编辑记录</h3>
+            </div>
+            <form id="edit-entry-form" hx-post="" hx-target="#toast" hx-swap="none" class="p-6 space-y-4">
+                <input type="hidden" id="edit-entry-id">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">类型</label>
+                    <select name="entry_type" id="edit-entry-type" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="note">📝 碎片笔记</option>
+                        <option value="journal">📔 日记</option>
+                        <option value="milestone">🏆 里程碑</option>
+                        <option value="dream">💤 梦境</option>
+                        <option value="idea">💡 灵感</option>
+                        <option value="book">📚 读书笔记</option>
+                        <option value="movie">🎬 电影剧集</option>
+                        <option value="music">🎵 音乐</option>
+                        <option value="travel">🗺️ 旅行</option>
+                        <option value="expense">💰 支出</option>
+                        <option value="health">🏃 健康</option>
+                        <option value="person">👥 人物</option>
+                        <option value="goal">🎯 目标</option>
+                        <option value="capsule">🌱 时间胶囊</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">标题</label>
+                    <input type="text" name="title" id="edit-entry-title" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="可选">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">内容 *</label>
+                    <textarea name="content" id="edit-entry-content" required rows="4" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"></textarea>
+                </div>
+                <div class="flex gap-4">
+                    <div class="flex-1">
+                        <label class="block text-sm font-medium text-slate-700 mb-1">心情</label>
+                        <select name="mood" id="edit-entry-mood" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                            <option value="">无</option>
+                            <option value="happy">😊 开心</option>
+                            <option value="calm">😌 平静</option>
+                            <option value="sad">😢 难过</option>
+                            <option value="excited">🤩 兴奋</option>
+                            <option value="anxious">😰 焦虑</option>
+                            <option value="angry">😠 生气</option>
+                        </select>
+                    </div>
+                    <div class="flex-1">
+                        <label class="block text-sm font-medium text-slate-700 mb-1">地点</label>
+                        <input type="text" name="location_name" id="edit-entry-location" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="可选">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">标签</label>
+                    <input type="text" name="tags" id="edit-entry-tags" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="逗号分隔">
+                </div>
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="closeEditModal()"
+                            class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">取消</button>
+                    <button type="submit" class="px-6 py-2 text-sm bg-blue-500 hover:bg-blue-600 text-white rounded-lg font-medium">更新</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

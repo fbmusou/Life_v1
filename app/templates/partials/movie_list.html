@@ -1,0 +1,9 @@
+
+<div class="space-y-3">
+    {% for m in movies %}
+    <div class="bg-white rounded-lg p-4 shadow-sm border border-slate-100">
+        <h3 class="font-medium">{{ m.title }}</h3>
+        {% if m.director %}<p class="text-sm text-slate-500">导演: {{ m.director }}</p>{% endif %}
+    </div>
+    {% endfor %}
+</div>

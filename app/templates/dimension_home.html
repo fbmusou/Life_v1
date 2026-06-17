@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}生活空间 · 人生档案馆{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-8">
+    <h1 class="text-2xl font-bold text-slate-800 mb-6">🏠 生活空间</h1>
+    
+    <!-- Skills Section -->
+    {% if skills %}
+    <div class="mb-8">
+        <h2 class="text-lg font-semibold mb-3">技能</h2>
+        <div class="flex flex-wrap gap-2">
+            {% for s in skills %}
+            <span class="px-3 py-1 bg-indigo-100 text-indigo-700 rounded-full text-sm">{{ s.name }}</span>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- Home Moves Section -->
+    <div class="mb-8">
+        <h2 class="text-lg font-semibold mb-3">搬家记录</h2>
+        <div class="space-y-2">
+            <div class="bg-white rounded-lg p-4 shadow-sm border border-slate-100 text-center text-slate-400">
+                <p class="text-sm">暂无搬家记录</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Home Items Section -->
+    <div>
+        <h2 class="text-lg font-semibold mb-3">家居物品</h2>
+        <div class="space-y-2">
+            <div class="bg-white rounded-lg p-4 shadow-sm border border-slate-100 text-center text-slate-400">
+                <p class="text-sm">暂无家居物品记录</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

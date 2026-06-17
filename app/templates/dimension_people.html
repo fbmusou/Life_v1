@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}人际关系 · 人生档案馆{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-8">
+    <h1 class="text-2xl font-bold text-slate-800 mb-6">👥 人际关系</h1>
+    {% if people %}
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {% for p in people %}
+        <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-100">
+            <h3 class="font-semibold text-slate-800">{{ p.name }}</h3>
+            <span class="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">{{ p.relation }}</span>
+            {% if p.first_meeting_date %}
+            <p class="text-xs text-slate-400 mt-1">相识: {{ p.first_meeting_date.strftime('%Y-%m-%d') if p.first_meeting_date is string else p.first_meeting_date }}</p>
+            {% endif %}
+            {% if p.description %}<p class="text-xs text-slate-400 mt-1">{{ p.description[:100] }}</p>{% endif %}
+            {% if p.milestones %}
+            <div class="mt-2 pt-2 border-t border-slate-50">
+                <p class="text-xs text-slate-400">重要时刻:</p>
+                {% for ms in p.milestones[:3] %}
+                <span class="text-xs inline-block px-2 py-0.5 bg-slate-50 rounded-full mt-1 mr-1">{{ ms.type }} ({{ ms.date.strftime('%Y-%m-%d') if ms.date is string else ms.date }})</span>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center py-16 text-slate-400"><p class="text-4xl mb-4">👥</p><p>还没有人物记录</p></div>
+    {% endif %}
+</div>
+{% endblock %}

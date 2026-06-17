@@ -1,0 +1,9 @@
+
+<div class="space-y-2">
+    {% for h in habits %}
+    <div class="bg-white rounded-lg p-3 shadow-sm border border-slate-100 flex justify-between">
+        <span>{{ h.name }}</span>
+        <span class="text-sm text-slate-500">连续{{ h.streak_days }}天</span>
+    </div>
+    {% endfor %}
+</div>

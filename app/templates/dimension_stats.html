@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}统计年鉴 · 人生档案馆{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-8">
+    <h1 class="text-2xl font-bold text-slate-800 mb-6">📊 统计年鉴</h1>
+    
+    <!-- Year selector -->
+    <div class="mb-8">
+        <select onchange="window.location.href='/stats?year='+this.value" class="border border-slate-300 rounded-lg px-3 py-2 text-sm">
+            {% for y in years %}
+            <option value="{{ y }}" {% if y == current_year %}selected{% endif %}>{{ y }} 年</option>
+            {% endfor %}
+        </select>
+    </div>
+    
+    <!-- Overall stats -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-slate-100 text-center">
+            <p class="text-3xl font-bold text-indigo-600">{{ total_entries }}</p>
+            <p class="text-sm text-slate-500 mt-1">总记录数</p>
+        </div>
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-slate-100 text-center">
+            <p class="text-3xl font-bold text-purple-600">{{ total_media }}</p>
+            <p class="text-sm text-slate-500 mt-1">媒体文件</p>
+        </div>
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-slate-100 text-center">
+            <p class="text-3xl font-bold text-blue-600">{{ total_tags }}</p>
+            <p class="text-sm text-slate-500 mt-1">标签数</p>
+        </div>
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-slate-100 text-center">
+            <p class="text-3xl font-bold text-green-600">{{ entries_this_week }}</p>
+            <p class="text-sm text-slate-500 mt-1">本周新增</p>
+        </div>
+    </div>
+    
+    {% if report %}
+    <!-- Yearly report -->
+    <div class="mb-8">
+        <h2 class="text-lg font-semibold mb-4">{{ current_year }} 年度报告</h2>
+        
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-slate-100">
+            <h3 class="font-medium mb-3">记录总数</h3>
+            <p class="text-2xl font-bold text-indigo-600">{{ report.total_entries }}</p>
+            
+            {% if report.entries_by_type %}
+            <h3 class="font-medium mt-6 mb-3">按类型分布</h3>
+            <div class="space-y-2">
+                {% for type, count in report.entries_by_type.items() %}
+                <div class="flex justify-between">
+                    <span class="text-sm text-slate-600">{{ type }}</span>
+                    <span class="text-sm font-medium">{{ count }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            
+            {% if report.monthly_breakdown %}
+            <h3 class="font-medium mt-6 mb-3">按月分布</h3>
+            <div class="grid grid-cols-4 gap-2">
+                {% for month, count in report.monthly_breakdown.items() %}
+                <div class="text-center p-2 bg-slate-50 rounded-lg">
+                    <p class="text-xs text-slate-500">{{ month }}月</p>
+                    <p class="text-lg font-bold text-indigo-600">{{ count }}</p>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- Top tags -->
+    {% if top_tags %}
+    <div class="mb-8">
+        <h2 class="text-lg font-semibold mb-3">热门标签</h2>
+        <div class="flex flex-wrap gap-2">
+            {% for tag in top_tags %}
+            <span class="px-3 py-1 bg-indigo-100 text-indigo-700 rounded-full text-sm">{{ tag.name }} ({{ tag.count }})</span>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

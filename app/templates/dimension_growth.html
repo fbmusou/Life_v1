@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}目标与习惯 · 人生档案馆{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-8">
+    <h1 class="text-2xl font-bold text-slate-800 mb-6">🎯 目标与习惯</h1>
+    
+    <div class="mb-8">
+        <h2 class="text-lg font-semibold mb-3">目标</h2>
+        {% if goals %}
+        <div class="space-y-3">
+            {% for g in goals %}
+            <div class="bg-white rounded-lg p-4 shadow-sm border border-slate-100">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="font-medium text-slate-800">{{ g.title }}</span>
+                    <span class="text-sm text-slate-500">{{ g.progress }}%</span>
+                </div>
+                <div class="bg-slate-100 rounded-full h-2">
+                    <div class="bg-indigo-500 h-2 rounded-full transition-all" style="width: {{ g.progress }}%"></div>
+                </div>
+                <div class="flex gap-4 mt-2 text-xs text-slate-400">
+                    {% if g.category %}<span>{{ g.category }}</span>{% endif %}
+                    {% if g.target_date %}<span>📅 截止: {{ g.target_date.strftime('%Y-%m-%d') if g.target_date is string else g.target_date }}</span>{% endif %}
+                    {% if not g.is_active %}<span class="text-slate-300">已暂停</span>{% endif %}
+                </div>
+                {% if g.description %}<p class="text-sm text-slate-600 mt-2">{{ g.description[:200] }}</p>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-sm text-slate-400">还没有目标，开始设定吧！</p>
+        {% endif %}
+    </div>
+    
+    <div>
+        <h2 class="text-lg font-semibold mb-3">习惯</h2>
+        {% if habits %}
+        <div class="space-y-2">
+            {% for h in habits %}
+            <div class="bg-white rounded-lg p-3 shadow-sm border border-slate-100 flex justify-between items-center">
+                <div>
+                    <span class="text-sm font-medium">{{ h.name }}</span>
+                    <span class="text-xs text-slate-400 ml-2">{{ h.frequency }}</span>
+                </div>
+                <span class="text-sm text-slate-500">连续{{ h.streak_days }}天</span>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-sm text-slate-400">还没有习惯，养成好习惯从记录开始！</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
