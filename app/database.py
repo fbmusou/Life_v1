@@ -49,23 +49,37 @@ Base = declarative_base()
 def init_db():
     """
     Initialise the database for application startup.
-
-    Creates:
-      - All ORM tables (entry, tag, entry_tags, media, + 20 new dimension tables)
-      - FTS5 virtual table (entry_fts) — rebuilds if schema changed
-      - All sync triggers (entry INSERT/UPDATE/DELETE, entry_tags INSERT/DELETE)
+    Creates data directory, runs migrations, and setups FTS5.
     """
+    import os
+    import logging
+    logger = logging.getLogger("life-archive")
+    
     # Ensure the data directory exists
     settings.DATABASE_DIR.mkdir(parents=True, exist_ok=True)
 
     # Import models so Base.metadata knows about them
     import app.models  # noqa: F401
 
-    Base.metadata.create_all(bind=engine)
+    # 【变更说明】：废弃 Base.metadata.create_all()
+    # 采用 Alembic 在代码层级自动执行 `alembic upgrade head`
+    try:
+        from alembic.config import Config
+        from alembic import command
+        
+        if os.path.exists("alembic.ini"):
+            logger.info("Checking database migrations...")
+            alembic_cfg = Config("alembic.ini")
+            alembic_cfg.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+            # 自动升级到最新版本
+            command.upgrade(alembic_cfg, "head")
+        else:
+            logger.warning("alembic.ini not found! Skipping database migrations.")
+    except Exception as e:
+        logger.error(f"Failed to auto-upgrade database schemas: {e}")
 
     # Create FTS5 virtual table + triggers
     from app.models.fts import create_fts5_tables
-
     create_fts5_tables(engine)
 
     # Rebuild FTS5 index to include new dimension columns

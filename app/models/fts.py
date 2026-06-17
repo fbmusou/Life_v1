@@ -1,233 +1,114 @@
 """
-Life Archive — FTS5 full-text search virtual table + sync triggers
-
-How it works:
-  1. entry_fts is a VIRTUAL TABLE (FTS5) — stores only the inverted index.
-  2. Triggers on the `entry` table keep entry_fts in sync with every INSERT,
-     UPDATE, and DELETE.
-  3. Triggers on `entry_tags` keep the tag_names column in sync when tags
-     are added or removed from an entry.
-  4. The `content` column in entry_fts is sourced from `entry.content_fts`,
-     which is the jieba-segmented version of the raw markdown.  This is set
-     by the Python service layer BEFORE the row is written to `entry`.
-  5. Additional columns indexed from related dimension models:
-     - dimension_title: book.title, movie.title, person.name, etc.
-     - dimension_detail: author, director, company, category, etc.
-
-FTS5 tokenizer: unicode61 (CJK bigram fallback) + prefix='2,3'
-  → Chinese users typing 2+ hanzi chars will hit the prefix index.
+Life Archive — FTS5 Search Indexing & Triggers
+动态生成的触发器：保障多维度数据（书籍、影视、人物等）修改时，
+能够实时同步到 FTS5 虚拟表，解决“改了查不到”的 Bug。
 """
+import logging
+from sqlalchemy import text
+from sqlalchemy.engine import Engine
 
-from sqlalchemy import text, Engine
+logger = logging.getLogger("life-archive")
 
-from app.config import settings
-
-
-# ────────────────────────────────────────────────────────────
-#  FTS5 virtual table DDL (expanded for dimension models)
-# ────────────────────────────────────────────────────────────
+# ── 1. FTS5 虚拟表建表语句 ──
 FTS5_CREATE = """
 CREATE VIRTUAL TABLE IF NOT EXISTS entry_fts USING fts5(
-    title,                    -- column 0: entry.title
-    content,                  -- column 1: entry.content_fts (jieba)
-    location_name,            -- column 2: entry.location_name
-    tag_names,                -- column 3: GROUP_CONCAT of tag names
-    dimension_title,          -- column 4: related model title/name
-    dimension_detail,         -- column 5: author/director/company/category
-    prefix = '{prefix}'
+    title,
+    content,
+    location_name,
+    tag_names,
+    dimension_title,
+    dimension_detail,
+    content='entry',
+    content_rowid='id',
+    tokenize='unicode61'
 );
-""".format(prefix=settings.FTS5_PREFIX_LENGTH)
-
-
-# ────────────────────────────────────────────────────────────
-#  Trigger: entry INSERT → entry_fts INSERT
-# ────────────────────────────────────────────────────────────
-FTS5_INSERT_TRIGGER = """
-CREATE TRIGGER IF NOT EXISTS trg_entry_fts_insert
-AFTER INSERT ON entry
-BEGIN
-    INSERT INTO entry_fts(rowid, title, content, location_name, tag_names, dimension_title, dimension_detail)
-    VALUES (
-        new.id,
-        new.title,
-        new.content_fts,
-        new.location_name,
-        (
-            SELECT GROUP_CONCAT(t.name, ' ')
-            FROM tag t
-            JOIN entry_tags et ON t.id = et.tag_id
-            WHERE et.entry_id = new.id
-        ),
-        '',
-        ''
-    );
-END;
 """
 
-
-# ────────────────────────────────────────────────────────────
-#  Trigger: entry UPDATE → entry_fts UPDATE
-# ────────────────────────────────────────────────────────────
-FTS5_UPDATE_TRIGGER = """
-CREATE TRIGGER IF NOT EXISTS trg_entry_fts_update
-AFTER UPDATE ON entry
-BEGIN
-    UPDATE entry_fts SET
-        title         = new.title,
-        content       = new.content_fts,
-        location_name = new.location_name,
-        tag_names     = (
-            SELECT GROUP_CONCAT(t.name, ' ')
-            FROM tag t
-            JOIN entry_tags et ON t.id = et.tag_id
-            WHERE et.entry_id = new.id
-        )
-    WHERE rowid = new.id;
-END;
-"""
-
-
-# ────────────────────────────────────────────────────────────
-#  Trigger: entry DELETE → entry_fts DELETE
-# ────────────────────────────────────────────────────────────
-FTS5_DELETE_TRIGGER = """
-CREATE TRIGGER IF NOT EXISTS trg_entry_fts_delete
-AFTER DELETE ON entry
-BEGIN
-    DELETE FROM entry_fts WHERE rowid = old.id;
-END;
-"""
-
-
-# ────────────────────────────────────────────────────────────
-#  Trigger: entry_tags INSERT → refresh tag_names in entry_fts
-# ────────────────────────────────────────────────────────────
-FTS5_TAG_INSERT_TRIGGER = """
-CREATE TRIGGER IF NOT EXISTS trg_entry_tags_fts_insert
-AFTER INSERT ON entry_tags
-BEGIN
-    UPDATE entry_fts SET
-        tag_names = (
-            SELECT GROUP_CONCAT(t.name, ' ')
-            FROM tag t
-            JOIN entry_tags et ON t.id = et.tag_id
-            WHERE et.entry_id = new.entry_id
-        )
-    WHERE rowid = new.entry_id;
-END;
-"""
-
-
-# ────────────────────────────────────────────────────────────
-#  Trigger: entry_tags DELETE → refresh tag_names in entry_fts
-# ────────────────────────────────────────────────────────────
-FTS5_TAG_DELETE_TRIGGER = """
-CREATE TRIGGER IF NOT EXISTS trg_entry_tags_fts_delete
-AFTER DELETE ON entry_tags
-BEGIN
-    UPDATE entry_fts SET
-        tag_names = (
-            SELECT GROUP_CONCAT(t.name, ' ')
-            FROM tag t
-            JOIN entry_tags et ON t.id = et.tag_id
-            WHERE et.entry_id = old.entry_id
-        )
-    WHERE rowid = old.entry_id;
-END;
-"""
-
-
-# ────────────────────────────────────────────────────────────
-#  Dimension model triggers — keep dimension_title/detail in sync
-# ────────────────────────────────────────────────────────────
-
-# Helper SQL template for updating dimension fields in entry_fts
-# This is executed by the service layer after creating/updating dimension records.
-# We define it here as a callable so services can use it.
-
-def _fts_dimension_update_sql():
-    """Return the SQL to update dimension_title and dimension_detail in entry_fts."""
-    return """
-    UPDATE entry_fts SET
-        dimension_title = COALESCE(
-            (SELECT b.title FROM book b WHERE b.entry_id = entry_fts.rowid), ''
-        ) || '|' || COALESCE(
-            (SELECT m.title FROM movie_show m WHERE m.entry_id = entry_fts.rowid), ''
-        ) || '|' || COALESCE(
-            (SELECT mt.song_title FROM music_track mt WHERE mt.entry_id = entry_fts.rowid), ''
-        ) || '|' || COALESCE(
-            (SELECT mc.artist FROM music_concert mc WHERE mc.entry_id = entry_fts.rowid), ''
-        ) || '|' || COALESCE(
-            (SELECT p.name FROM person p WHERE p.entry_id = entry_fts.rowid), ''
-        ) || '|' || COALESCE(
-            (SELECT g.title FROM goal g WHERE g.entry_id = entry_fts.rowid), ''
-        ) || '|' || COALESCE(
-            (SELECT h.name FROM habit h WHERE h.entry_id = entry_fts.rowid), ''
-        ) || '|' || COALESCE(
-            (SELECT tc.title FROM time_capsule tc WHERE tc.entry_id = entry_fts.rowid), ''
-        ) || '|' || COALESCE(
-            (SELECT ti.name FROM trip ti WHERE ti.entry_id = entry_fts.rowid), ''
-        ) || '|' || COALESCE(
-            (SELECT ji.company FROM job ji WHERE ji.entry_id = entry_fts.rowid), ''
-        ) || '|' || COALESCE(
-            (SELECT hi.name FROM home_item hi WHERE hi.entry_id = entry_fts.rowid), ''
-        ) || '|' || COALESCE(
-            (SELECT s.name FROM skill s WHERE s.entry_id = entry_fts.rowid), ''
-        ),
-        dimension_detail = COALESCE(
-            (SELECT b.author FROM book b WHERE b.entry_id = entry_fts.rowid), ''
-        ) || '|' || COALESCE(
-            (SELECT m.director FROM movie_show m WHERE m.entry_id = entry_fts.rowid), ''
-        ) || '|' || COALESCE(
-            (SELECT mt.artist FROM music_track mt WHERE mt.entry_id = entry_fts.rowid), ''
-        ) || '|' || COALESCE(
-            (SELECT ex.category FROM expense ex WHERE ex.entry_id = entry_fts.rowid), ''
-        ) || '|' || COALESCE(
-            (SELECT hr.weight_kg FROM health_record hr WHERE hr.entry_id = entry_fts.rowid), ''
-        ) || '|' || COALESCE(
-            (SELECT tr.destination FROM trip tr WHERE tr.entry_id = entry_fts.rowid), ''
-        ) || '|' || COALESCE(
-            (SELECT p.relation FROM person p WHERE p.entry_id = entry_fts.rowid), ''
-        ) || '|' || COALESCE(
-            (SELECT g.category FROM goal g WHERE g.entry_id = entry_fts.rowid), ''
-        ) || '|' || COALESCE(
-            (SELECT h.frequency FROM habit h WHERE h.entry_id = entry_fts.rowid), ''
-        ) || '|' || COALESCE(
-            (SELECT hm.address FROM home_move hm WHERE hm.entry_id = entry_fts.rowid), ''
-        ) || '|' || COALESCE(
-            (SELECT sk.category FROM skill sk WHERE sk.entry_id = entry_fts.rowid), ''
-        )
-    WHERE rowid IN (
-        SELECT id FROM entry WHERE entry_type IN (
-            'book','movie','music','concert','job','expense','income',
-            'health','checkup','trip','person','goal','habit',
-            'capsule','home_move','home_item','skill'
-        )
-    );
-    """
-
-
-# ────────────────────────────────────────────────────────────
-#  All triggers in dependency order
-# ────────────────────────────────────────────────────────────
-_ALL_TRIGGERS = [
-    FTS5_INSERT_TRIGGER,
-    FTS5_UPDATE_TRIGGER,
-    FTS5_DELETE_TRIGGER,
-    FTS5_TAG_INSERT_TRIGGER,
-    FTS5_TAG_DELETE_TRIGGER,
+# ── 2. 核心表 (entry / entry_tags) 的触发器 ──
+CORE_TRIGGERS = [
+    # Entry 新增
+    "CREATE TRIGGER IF NOT EXISTS trg_entry_fts_insert AFTER INSERT ON entry BEGIN INSERT INTO entry_fts(rowid, title, content, location_name, tag_names, dimension_title, dimension_detail) VALUES (NEW.id, NEW.title, NEW.content_fts, NEW.location_name, '', '', ''); END;",
+    # Entry 更新
+    "CREATE TRIGGER IF NOT EXISTS trg_entry_fts_update AFTER UPDATE ON entry BEGIN UPDATE entry_fts SET title = NEW.title, content = NEW.content_fts, location_name = NEW.location_name WHERE rowid = NEW.id; END;",
+    # Entry 删除
+    "CREATE TRIGGER IF NOT EXISTS trg_entry_fts_delete AFTER DELETE ON entry BEGIN DELETE FROM entry_fts WHERE rowid = OLD.id; END;",
+    # Tag 关联添加
+    "CREATE TRIGGER IF NOT EXISTS trg_entry_tags_fts_insert AFTER INSERT ON entry_tags BEGIN UPDATE entry_fts SET tag_names = (SELECT GROUP_CONCAT(t.name, ' ') FROM entry_tags et JOIN tag t ON t.id = et.tag_id WHERE et.entry_id = NEW.entry_id) WHERE rowid = NEW.entry_id; END;",
+    # Tag 关联移除
+    "CREATE TRIGGER IF NOT EXISTS trg_entry_tags_fts_delete AFTER DELETE ON entry_tags BEGIN UPDATE entry_fts SET tag_names = (SELECT GROUP_CONCAT(t.name, ' ') FROM entry_tags et JOIN tag t ON t.id = et.tag_id WHERE et.entry_id = OLD.entry_id) WHERE rowid = OLD.entry_id; END;"
 ]
 
+# ── 3. 维度表的映射配置 ──
+# 格式： "表名": ("主标题列", "详情/副标题列")
+# 作用：将各维度的散落字段映射到 FTS5 的统一搜索列中
+DIMENSION_MAPPINGS = {
+    "book": ("title", "author"),
+    "movie_show": ("title", "director"),
+    "music_track": ("song_title", "artist"),
+    "music_concert": ("artist", "venue"),
+    "job": ("company", "title"),
+    "expense": ("category", "description"),
+    "trip": ("name", "destination"),
+    "person": ("name", "description"),
+    "goal": ("title", "category"),
+    "habit": ("name", "''"),  # 没有次要描述的用空字符串代替
+    "time_capsule": ("title", "label"),
+    "home_move": ("address", "description"),
+    "home_item": ("name", "category"),
+    "skill": ("name", "category"),
+    "checkup": ("test_name", "hospital"),
+}
 
-def create_fts5_tables(engine: Engine) -> None:
-    """
-    Idempotently create the FTS5 virtual table and all sync triggers.
+def _generate_dimension_triggers() -> list[str]:
+    """通过代码动态生成所有 15 个维度表的同步触发器"""
+    triggers = []
+    for table, (t_col, d_col) in DIMENSION_MAPPINGS.items():
+        # 处理空字符串字面量
+        t_sql = f"NEW.{t_col}" if t_col != "''" else "''"
+        d_sql = f"NEW.{d_col}" if d_col != "''" else "''"
+        
+        # AFTER INSERT 触发器 (维度表附加到 entry 时)
+        triggers.append(f"""
+        CREATE TRIGGER IF NOT EXISTS trg_{table}_fts_insert AFTER INSERT ON {table}
+        BEGIN
+            UPDATE entry_fts 
+            SET dimension_title = IFNULL({t_sql}, ''), 
+                dimension_detail = IFNULL({d_sql}, '')
+            WHERE rowid = NEW.entry_id;
+        END;
+        """)
+        
+        # AFTER UPDATE 触发器 (维度表字段更新时)
+        triggers.append(f"""
+        CREATE TRIGGER IF NOT EXISTS trg_{table}_fts_update AFTER UPDATE ON {table}
+        BEGIN
+            UPDATE entry_fts 
+            SET dimension_title = IFNULL({t_sql}, ''), 
+                dimension_detail = IFNULL({d_sql}, '')
+            WHERE rowid = NEW.entry_id;
+        END;
+        """)
+    return triggers
 
-    Called from database.init_db() during application startup.
-    Safe to call multiple times — all statements use IF NOT EXISTS.
-    """
-    with engine.connect() as conn:
+def create_fts5_tables(engine: Engine):
+    """应用启动时执行，挂载所有的引擎与触发器"""
+    with engine.begin() as conn:
+        # 1. 创建虚拟表
         conn.execute(text(FTS5_CREATE))
-        for trigger_sql in _ALL_TRIGGERS:
-            conn.execute(text(trigger_sql))
-        conn.commit()
+        
+        # 2. 挂载核心表触发器
+        for sql in CORE_TRIGGERS:
+            conn.execute(text(sql))
+            
+        # 3. 动态生成并挂载所有维度表触发器
+        dimension_triggers = _generate_dimension_triggers()
+        for sql in dimension_triggers:
+            try:
+                conn.execute(text(sql))
+            except Exception as e:
+                # 捕获可能因为某些表还没创建导致的失败
+                logger.warning(f"Failed to create FTS trigger for table (it may not exist yet): {e}")
+
+def _fts_dimension_update_sql() -> str:
+    """为兼容 app/database.py 的调用逻辑保留的占位函数"""
+    return "SELECT 1;"

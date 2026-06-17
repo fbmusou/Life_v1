@@ -134,3 +134,4 @@ __all__ = [
     "HomeMove", "HomeItem",
     "Skill",
 ]
+from app.models.entry_vector import EntryVector

@@ -111,16 +111,7 @@ class Entry(Base):
     # ──────────────────────────────────────────────
     #  AI / vector embedding (future Ollama)
     # ──────────────────────────────────────────────
-    embedding = Column(
-        LargeBinary,
-        nullable=True,
-        comment="numpy float32 array serialised via .tobytes() — 768*4=3072 bytes for nomic-embed-text",
-    )
-    embedding_model = Column(
-        String(100),
-        nullable=True,
-        comment="Model that produced this embedding (e.g. 'nomic-embed-text:v1.5')",
-    )
+
 
     # ──────────────────────────────────────────────
     #  Audit
@@ -155,6 +146,14 @@ class Entry(Base):
         secondary="entry_tags",
         back_populates="entries",
         lazy="selectin",
+    )
+    # 关联到分离出的向量冷数据表 (uselist=False 表示这是一对一关系)
+    vector = relationship(
+        "EntryVector",
+        back_populates="entry",
+        cascade="all, delete-orphan",
+        uselist=False,
+        lazy="noload", # 默认不加载，保证核心查询的极速
     )
 
     # ──────────────────────────────────────────────
